@@ -5,7 +5,7 @@ This role targets MASH's current **component-based** layout, not older playbooks
 
 ## Installing the component
 
-1. Use the supplied `examples/mash/components/fluxer/requirements.yml`, which references [sidewinder94/ansible-role-fluxer](https://github.com/sidewinder94/ansible-role-fluxer). It currently tracks `main` because no release tags have been published yet. For reproducible installations, replace `version: main` with a published release tag or a full commit ID.
+1. Use the supplied `examples/mash/components/fluxer/requirements.yml`, which references [sidewinder94/ansible-role-fluxer](https://github.com/sidewinder94/ansible-role-fluxer) and pins the role release to a tag. The release tag must be pushed to GitHub before MASH can fetch it. Update the version explicitly when adopting a newer role release.
 2. Copy that `fluxer` directory into `inventory/components/fluxer/` in your MASH checkout. Alternatively, maintain it in the playbook's `components/fluxer/` directory. Do not install both: MASH rejects duplicate component names.
 3. Set these inventory variables:
 

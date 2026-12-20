@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-# No release tags exist yet. Pin a published release tag or commit for reproducible installs.
+# Pin the role release for reproducible installations.
 - src: git+https://github.com/sidewinder94/ansible-role-fluxer.git
-  version: main
+  version: v2026.1220.24258-0
   name: fluxer
