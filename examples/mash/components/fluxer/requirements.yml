@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 ---
-# Replace the URL and version with YOUR published role repository and immutable tag.
-- src: git+https://github.com/YOUR-USERNAME/ansible-role-fluxer.git
-  version: v2026.1220.24258-0
+# No release tags exist yet. Pin a published release tag or commit for reproducible installs.
+- src: git+https://github.com/sidewinder94/ansible-role-fluxer.git
+  version: main
   name: fluxer

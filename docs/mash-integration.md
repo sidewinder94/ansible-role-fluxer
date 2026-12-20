@@ -5,7 +5,7 @@ This role targets MASH's current **component-based** layout, not older playbooks
 
 ## Installing the component
 
-1. Publish this role to your Git repository and tag a release. Update the URL and version in `examples/mash/components/fluxer/requirements.yml`. They are deliberately placeholders: this repository has not been published on your behalf.
+1. Use the supplied `examples/mash/components/fluxer/requirements.yml`, which references [sidewinder94/ansible-role-fluxer](https://github.com/sidewinder94/ansible-role-fluxer). It currently tracks `main` because no release tags have been published yet. For reproducible installations, replace `version: main` with a published release tag or a full commit ID.
 2. Copy that `fluxer` directory into `inventory/components/fluxer/` in your MASH checkout. Alternatively, maintain it in the playbook's `components/fluxer/` directory. Do not install both: MASH rejects duplicate component names.
 3. Set these inventory variables:
 
@@ -19,7 +19,7 @@ This role targets MASH's current **component-based** layout, not older playbooks
 
 These are deployment instructions for your future MASH instance; the role is not deployed by this repository's validation commands.
 
-For local development without a published repository, copy the role into `inventory/components/fluxer/roles/fluxer/` (only `defaults/`, `meta/`, `tasks/`, and `templates/` are required). Remove the component's `requirements.yml` and add this to `component.yml`:
+For local development without fetching the role from GitHub, copy the role into `inventory/components/fluxer/roles/fluxer/` (only `defaults/`, `meta/`, `tasks/`, and `templates/` are required). Remove the component's `requirements.yml` and add this to `component.yml`:
 
 ```yaml
 setup:
