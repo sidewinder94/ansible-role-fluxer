@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+prerun: false
+shared_state: false
+dependency:
+  name: galaxy
+  enabled: false
+driver:
+  name: default
+  options:
+    managed: false
+platforms:
+  - name: fluxer-molecule
+provisioner:
+  name: ansible
+  inventory:
+    host_vars:
+      fluxer-molecule:
+        ansible_connection: ssh
+        ansible_host: ${FLUXER_TEST_HOST:-192.0.2.1}
+        ansible_user: ${FLUXER_TEST_USER:-debian}
+        ansible_port: ${FLUXER_TEST_PORT:-22}
+        ansible_ssh_private_key_file: ${FLUXER_TEST_KEY:-/nonexistent/fluxer-test-key}
+        ansible_python_interpreter: /usr/bin/python3
+  playbooks:
+    prepare: prepare.yml
+    converge: converge.yml
+    verify: verify.yml
+verifier:
+  name: ansible
+scenario:
+  test_sequence:
+    - syntax
+    - prepare
+    - converge
+    - verify
