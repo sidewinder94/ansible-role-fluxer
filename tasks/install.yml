@@ -1,0 +1,108 @@
+# SPDX-FileCopyrightText: 2023-2025 Slavi Pantaleev
+# SPDX-FileCopyrightText: 2025 Suguru Hirahara
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Ensure Fluxer directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0750"
+    owner: "{{ fluxer_uid }}"
+    group: "{{ fluxer_gid }}"
+  loop:
+    - "{{ fluxer_base_path }}"
+    - "{{ fluxer_data_path }}"
+
+- name: Ensure Fluxer support files are installed
+  ansible.builtin.template:
+    src: "{{ role_path }}/templates/{{ item }}.j2"
+    dest: "{{ fluxer_base_path }}/{{ item }}"
+    mode: "0640"
+    owner: "{{ fluxer_uid }}"
+    group: "{{ fluxer_gid }}"
+  loop: [env, labels]
+  register: fluxer_support_files_result
+  no_log: true
+
+- name: Ensure Fluxer image is pulled via the Ansible module
+  when: devture_systemd_docker_base_container_image_pull_method | default('ansible-module') == 'ansible-module'
+  community.docker.docker_image_pull:
+    name: "{{ fluxer_container_image }}"
+    pull: always
+  register: fluxer_container_image_pull_result_ansible_module
+  retries: "{{ devture_playbook_help_container_retries_count | default(3) }}"
+  delay: "{{ devture_playbook_help_container_retries_delay | default(5) }}"
+  until: fluxer_container_image_pull_result_ansible_module is not failed
+
+- name: Ensure Fluxer image is pulled via the Docker command
+  when: devture_systemd_docker_base_container_image_pull_method | default('ansible-module') == 'command'
+  ansible.builtin.command:
+    argv:
+      - "{{ devture_systemd_docker_base_host_command_docker | default('/usr/bin/docker') }}"
+      - pull
+      - "{{ fluxer_container_image }}"
+  register: fluxer_container_image_pull_result_command
+  retries: "{{ devture_playbook_help_container_retries_count | default(3) }}"
+  delay: "{{ devture_playbook_help_container_retries_delay | default(5) }}"
+  until: fluxer_container_image_pull_result_command is not failed
+  changed_when: "'Downloaded newer image' in fluxer_container_image_pull_result_command.stdout"
+
+- name: Ensure Fluxer network exists via the Ansible module
+  when: devture_systemd_docker_base_container_network_creation_method | default('ansible-module') == 'ansible-module'
+  community.docker.docker_network:
+    name: "{{ fluxer_container_network }}"
+    driver: bridge
+    enable_ipv6: "{{ devture_systemd_docker_base_ipv6_enabled | default(false) }}"
+    driver_options: "{{ devture_systemd_docker_base_container_networks_driver_options | default({}) }}"
+  register: fluxer_network_creation_result_ansible_module
+
+- name: Ensure Fluxer network exists via the Docker command
+  when: devture_systemd_docker_base_container_network_creation_method | default('ansible-module') == 'command'
+  block:
+    - name: Inspect Fluxer network
+      ansible.builtin.command:
+        argv:
+          - "{{ devture_systemd_docker_base_host_command_docker | default('/usr/bin/docker') }}"
+          - network
+          - inspect
+          - "{{ fluxer_container_network }}"
+      register: fluxer_network_inspect_result
+      changed_when: false
+      failed_when: fluxer_network_inspect_result.rc != 0 and 'No such network' not in fluxer_network_inspect_result.stderr and 'not found' not in fluxer_network_inspect_result.stderr
+      check_mode: false
+
+    - name: Create Fluxer network
+      when: fluxer_network_inspect_result.rc != 0
+      ansible.builtin.command:
+        cmd: >-
+          {{ devture_systemd_docker_base_host_command_docker | default('/usr/bin/docker') }} network create
+          {% if devture_systemd_docker_base_ipv6_enabled | default(false) %}--ipv6{% endif %}
+          {{ devture_systemd_docker_base_container_networks_driver_options_string | default('') }}
+          {{ fluxer_container_network }}
+      register: fluxer_network_creation_result_command
+      changed_when: fluxer_network_creation_result_command.rc == 0
+
+- name: Ensure Fluxer systemd service is installed
+  ansible.builtin.template:
+    src: "{{ role_path }}/templates/systemd/fluxer.service.j2"
+    dest: "{{ devture_systemd_docker_base_systemd_path | default('/etc/systemd/system') }}/{{ fluxer_identifier }}.service"
+    mode: "0644"
+    owner: root
+    group: root
+  register: fluxer_systemd_service_result
+
+- name: Determine whether the Fluxer container is stale
+  ansible.builtin.include_tasks: "{{ role_path }}/tasks/util/determine_container_staleness.yml"
+
+- name: Determine whether Fluxer needs a restart
+  ansible.builtin.set_fact:
+    fluxer_restart_necessary: >-
+      {{
+        fluxer_support_files_result.changed | default(false)
+        or fluxer_container_image_pull_result_ansible_module.changed | default(false)
+        or fluxer_container_image_pull_result_command.changed | default(false)
+        or fluxer_network_creation_result_ansible_module.changed | default(false)
+        or fluxer_network_creation_result_command.changed | default(false)
+        or fluxer_systemd_service_result.changed | default(false)
+        or fluxer_container_stale | bool
+      }}

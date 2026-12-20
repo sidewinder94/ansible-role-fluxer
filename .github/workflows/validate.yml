@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+name: Validate role without deployment
+on:  # yamllint disable-line rule:truthy
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install controller-only validation dependencies
+        run: pip install 'ansible-core>=2.19,<2.20' ansible-lint yamllint
+      - name: Install Docker collection for module resolution only
+        run: ansible-galaxy collection install -r requirements.yml
+      - name: Lint YAML
+        run: yamllint .
+      - name: Lint role
+        run: ansible-lint --offline
+      - name: Syntax-check role without execution
+        run: ansible-playbook -i localhost, tests/syntax.yml --syntax-check
+      - name: Test templates and validation expressions without execution
+        run: python -m unittest discover -s tests -v

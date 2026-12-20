@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: 2023 Slavi Pantaleev
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+description: Chat for friends, groups and communities, with voice and video
+docs:
+  name: Fluxer
+  url: https://fluxer.com/
+  section: foss
+activation_prefix: fluxer_
+inject:
+  systemd_service_manager:
+    services:
+      - name: "{{ fluxer_identifier }}.service"
+        priority: 2000
+        restart_necessary: "{{ fluxer_restart_necessary | bool }}"
+        groups: [mash, fluxer]
+        when: "{{ fluxer_enabled }}"
+  postgres:
+    managed_databases:
+      - name: "{{ fluxer_database_name }}"
+        username: "{{ fluxer_database_username }}"
+        password: "{{ fluxer_database_password }}"
+        when: "{{ fluxer_enabled and postgres_enabled | default(false) and fluxer_database_hostname == postgres_connection_hostname | default('') }}"

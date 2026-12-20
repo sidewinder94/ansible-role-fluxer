@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Syntax-check ONLY. Do not execute this playbook against any host.
+- name: Syntax-check the Fluxer role
+  hosts: all
+  gather_facts: false
+  roles:
+    - role: "{{ playbook_dir }}/.."

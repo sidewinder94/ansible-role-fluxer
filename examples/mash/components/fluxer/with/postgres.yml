@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: 2023 Slavi Pantaleev
+# SPDX-FileCopyrightText: 2025, 2026 Suguru Hirahara
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+fluxer_database_hostname: "{{ postgres_connection_hostname if postgres_enabled else '' }}"
+fluxer_database_port: "{{ postgres_connection_port if postgres_enabled else 5432 }}"
+fluxer_database_password: "{{ (mash_playbook_generic_secret_key ~ ':fluxer.db') | hash('sha512') | to_uuid }}"
+fluxer_database_sslmode: "{{ 'disable' if postgres_enabled and fluxer_database_hostname == postgres_connection_hostname else 'prefer' }}"

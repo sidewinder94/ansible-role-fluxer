@@ -1,0 +1,29 @@
+{#
+SPDX-FileCopyrightText: 2023 Slavi Pantaleev
+SPDX-FileCopyrightText: 2026 Suguru Hirahara
+SPDX-License-Identifier: AGPL-3.0-or-later
+#}
+{% if fluxer_container_labels_traefik_enabled %}
+traefik.enable=true
+traefik.docker.network={{ fluxer_container_labels_traefik_docker_network }}
+traefik.http.routers.{{ fluxer_identifier }}.rule={{ fluxer_container_labels_traefik_rule }}
+{% if fluxer_container_labels_traefik_priority | int > 0 %}
+traefik.http.routers.{{ fluxer_identifier }}.priority={{ fluxer_container_labels_traefik_priority }}
+{% endif %}
+traefik.http.routers.{{ fluxer_identifier }}.service={{ fluxer_identifier }}
+traefik.http.routers.{{ fluxer_identifier }}.entrypoints={{ fluxer_container_labels_traefik_entrypoints }}
+traefik.http.routers.{{ fluxer_identifier }}.tls={{ fluxer_container_labels_traefik_tls | bool | ternary('true', 'false') }}
+{% if fluxer_container_labels_traefik_tls and fluxer_container_labels_traefik_tls_certResolver %}
+traefik.http.routers.{{ fluxer_identifier }}.tls.certResolver={{ fluxer_container_labels_traefik_tls_certResolver }}
+{% endif %}
+{% if fluxer_container_labels_traefik_compression_middleware_enabled %}
+traefik.http.routers.{{ fluxer_identifier }}.middlewares={{ fluxer_container_labels_traefik_compression_middleware_name }}
+{% endif %}
+traefik.http.services.{{ fluxer_identifier }}.loadbalancer.server.port={{ fluxer_container_http_port }}
+traefik.http.services.{{ fluxer_identifier }}.loadbalancer.server.scheme=http
+{% else %}
+traefik.enable=false
+{% endif %}
+{% for label in fluxer_container_labels_additional_labels %}
+{{ label }}
+{% endfor %}

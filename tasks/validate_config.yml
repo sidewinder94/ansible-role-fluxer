@@ -1,0 +1,133 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Validate Fluxer identity and paths
+  ansible.builtin.assert:
+    that:
+      - fluxer_identifier is match('^[a-zA-Z0-9][a-zA-Z0-9_.-]*$')
+      - fluxer_hostname is match('^[a-zA-Z0-9](?:[a-zA-Z0-9.-]*[a-zA-Z0-9])?$')
+      - fluxer_uid | string is match('^[0-9]+$')
+      - fluxer_gid | string is match('^[0-9]+$')
+      - fluxer_uid | int > 0
+      - fluxer_gid | int > 0
+      - fluxer_base_path is match('^/[a-zA-Z0-9/_.-]+$')
+      - fluxer_data_path is match('^/[a-zA-Z0-9/_.-]+$')
+      - fluxer_base_path != '/'
+      - fluxer_data_path != '/'
+      - "'..' not in fluxer_base_path.split('/')"
+      - "'..' not in fluxer_data_path.split('/')"
+      - fluxer_scheme in ['http', 'https']
+      - fluxer_public_port | int > 0 and fluxer_public_port | int < 65536
+    fail_msg: Set a dedicated fluxer_hostname, numeric non-root UID/GID, and safe absolute base/data paths. Fluxer cannot run under a URL subpath.
+
+- name: Validate Fluxer PostgreSQL configuration
+  ansible.builtin.assert:
+    that:
+      - fluxer_database_hostname | length > 0
+      - fluxer_database_hostname is match('^[][a-zA-Z0-9_.:-]+$')
+      - fluxer_database_username | length > 0
+      - fluxer_database_password | length > 0
+      - fluxer_database_name | length > 0
+      - fluxer_database_port | int > 0 and fluxer_database_port | int < 65536
+      - fluxer_database_sslmode in ['disable', 'allow', 'prefer', 'require', 'verify-ca', 'verify-full']
+      - fluxer_database_connection_string is match('^postgres(?:ql)?://.+')
+    fail_msg: Configure an existing PostgreSQL 14+ database. With MASH, enable postgres and install the supplied Fluxer component so it creates the database/user. Standalone installations must supply database credentials.
+  no_log: true
+
+- name: Validate Fluxer networking and lifecycle settings
+  ansible.builtin.assert:
+    that:
+      - fluxer_container_network != 'host'
+      - devture_systemd_docker_base_container_image_pull_method | default('ansible-module') in ['ansible-module', 'command']
+      - devture_systemd_docker_base_container_network_creation_method | default('ansible-module') in ['ansible-module', 'command']
+      - fluxer_container_network is match('^[a-zA-Z0-9][a-zA-Z0-9_.-]*$')
+      - fluxer_container_http_port | int > 0 and fluxer_container_http_port | int < 65536
+      - fluxer_livekit_tcp_port | int > 0 and fluxer_livekit_tcp_port | int < 65536
+      - fluxer_livekit_udp_port | int > 0 and fluxer_livekit_udp_port | int < 65536
+      - fluxer_container_stop_grace_time_seconds | int >= 130
+      - fluxer_container_cleanup_timeout_seconds | int > 0
+      - fluxer_container_cleanup_retry_delay_seconds | int > 0
+      - fluxer_backup_schedule in ['off', 'daily', 'weekly']
+      - fluxer_backup_keep | int > 0
+      - fluxer_backup_hour | int >= 0 and fluxer_backup_hour | int <= 23
+      - not fluxer_container_labels_traefik_enabled | bool or fluxer_container_labels_traefik_docker_network in ([fluxer_container_network] + fluxer_container_additional_networks)
+      - not fluxer_container_labels_traefik_compression_middleware_enabled | bool or fluxer_container_labels_traefik_compression_middleware_name | length > 0
+    fail_msg: Use a bridge network with the proxy network attached, valid ports, and at least 130 seconds for graceful shutdown. Host networking is not supported.
+
+- name: Validate Fluxer additional network names
+  ansible.builtin.assert:
+    that:
+      - item is match('^[a-zA-Z0-9][a-zA-Z0-9_.-]*$')
+      - item not in ['host', fluxer_container_network]
+    fail_msg: Additional networks must be existing bridge networks distinct from the primary network.
+  loop: "{{ fluxer_container_additional_networks }}"
+
+- name: Validate Fluxer email and setup settings
+  ansible.builtin.assert:
+    that:
+      - fluxer_email_delivery != 'smtp' or fluxer_email_smtp_host | length > 0
+      - fluxer_email_smtp_port | int > 0 and fluxer_email_smtp_port | int < 65536
+      - fluxer_setup_token == '' or (fluxer_setup_token | length >= 32 and fluxer_setup_token | length <= 256)
+      - fluxer_environment_variables_additional_variables is mapping
+    fail_msg: SMTP delivery needs a host and valid port; an explicit setup token must contain 32 to 256 characters. Additional environment variables must be a dictionary.
+  no_log: true
+
+- name: Validate Fluxer managed environment values
+  ansible.builtin.assert:
+    that:
+      - "'\n' not in item | string"
+      - "'\r' not in item | string"
+    fail_msg: Docker env-file values must not contain literal line breaks.
+  loop:
+    - "{{ fluxer_database_connection_string }}"
+    - "{{ fluxer_setup_token }}"
+    - "{{ fluxer_email_delivery }}"
+    - "{{ fluxer_email_smtp_host }}"
+    - "{{ fluxer_email_smtp_username }}"
+    - "{{ fluxer_email_smtp_password }}"
+    - "{{ fluxer_email_from_email }}"
+    - "{{ fluxer_edge_trusted_proxies }}"
+    - "{{ fluxer_livekit_node_ip }}"
+    - "{{ fluxer_environment_variables_tz }}"
+  no_log: true
+
+- name: Validate Fluxer additional environment variables
+  ansible.builtin.assert:
+    that:
+      - item.key is match('^[A-Za-z_][A-Za-z0-9_]*$')
+      - item.key not in fluxer_managed_environment_keys
+      - "'\n' not in item.value | string"
+      - "'\r' not in item.value | string"
+    fail_msg: Additional variables must have valid names, single-line values, and must not override settings managed by the role.
+  vars:
+    fluxer_managed_environment_keys:
+      - TZ
+      - FLUXER_DOMAIN
+      - FLUXER_DATA_DIR
+      - FLUXER_EDGE_MODE
+      - FLUXER_EDGE_BIND
+      - FLUXER_EDGE_TRUSTED_PROXIES
+      - FLUXER_PUBLIC_SCHEME
+      - FLUXER_PUBLIC_PORT
+      - FLUXER_PUBLIC_ORIGIN
+      - FLUXER_POSTGRES_URL
+      - FLUXER_LIVEKIT_ENABLED
+      - FLUXER_LIVEKIT_BUNDLED
+      - FLUXER_LIVEKIT_TCP_PORT
+      - FLUXER_LIVEKIT_UDP_PORT
+      - FLUXER_LIVEKIT_NODE_IP
+      - FLUXER_LIVEKIT_USE_EXTERNAL_IP
+      - FLUXER_SETUP_TOKEN
+      - FLUXER_EMAIL_DELIVERY
+      - FLUXER_EMAIL_SMTP_HOST
+      - FLUXER_EMAIL_SMTP_PORT
+      - FLUXER_EMAIL_SMTP_USERNAME
+      - FLUXER_EMAIL_SMTP_PASSWORD
+      - FLUXER_EMAIL_FROM_EMAIL
+      - FLUXER_BACKUP_SCHEDULE
+      - FLUXER_BACKUP_KEEP
+      - FLUXER_BACKUP_HOUR
+      - FLUXER_UPDATE_CHECK
+      - FLUXER_INSTALL_METHOD
+      - FLUXER_UPGRADE_COMMAND
+  loop: "{{ fluxer_environment_variables_additional_variables | dict2items }}"
+  no_log: true

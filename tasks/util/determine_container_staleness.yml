@@ -1,0 +1,78 @@
+# SPDX-FileCopyrightText: 2026 Slavi Pantaleev
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Recover from an earlier setup that wrote configuration but never restarted the service.
+- name: Inspect the Fluxer container
+  ansible.builtin.command:
+    argv:
+      - "{{ devture_systemd_docker_base_host_command_docker | default('/usr/bin/docker') }}"
+      - inspect
+      - --type=container
+      - "{{ fluxer_identifier }}"
+  register: fluxer_container_staleness_container_inspect_result
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  no_log: true
+
+- name: Determine Fluxer container facts
+  vars:
+    fluxer_inspected_container: "{{ (fluxer_container_staleness_container_inspect_result.stdout | from_json | first) if fluxer_container_staleness_container_inspect_result.rc == 0 else {} }}"
+    fluxer_container_created: "{{ fluxer_inspected_container.Created | default('1970-01-01T00:00:00Z') }}"
+    fluxer_container_created_fraction: "{{ fluxer_container_created | regex_search('\\.([0-9]+)', '\\1') | default([], true) | first | default('0') }}"
+  ansible.builtin.set_fact:
+    fluxer_container_staleness_container_running: "{{ fluxer_inspected_container.State.Running | default(false) | bool }}"
+    fluxer_container_staleness_container_created_timestamp: >-
+      {{
+        ((fluxer_container_created[:19] ~ '+0000') | to_datetime('%Y-%m-%dT%H:%M:%S%z')).timestamp() | int
+        + ('0.' ~ fluxer_container_created_fraction[:6]) | float
+      }}
+    fluxer_container_staleness_container_image_id: "{{ fluxer_inspected_container.Image | default('') }}"
+
+- name: Inspect the Fluxer image and files if the container is running
+  when: fluxer_container_staleness_container_running | bool
+  block:
+    - name: Inspect the Fluxer image
+      ansible.builtin.command:
+        argv:
+          - "{{ devture_systemd_docker_base_host_command_docker | default('/usr/bin/docker') }}"
+          - image
+          - inspect
+          - "--format={{ '{{' }}.Id{{ '}}' }}"
+          - "{{ fluxer_container_image }}"
+      register: fluxer_container_staleness_image_inspect_result
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Check Fluxer files that affect the container
+      ansible.builtin.stat:
+        path: "{{ item }}"
+        get_checksum: false
+      register: fluxer_container_staleness_file_stat_results
+      loop:
+        - "{{ fluxer_base_path }}/env"
+        - "{{ fluxer_base_path }}/labels"
+        - "{{ devture_systemd_docker_base_systemd_path | default('/etc/systemd/system') }}/{{ fluxer_identifier }}.service"
+
+- name: Determine whether the Fluxer container is stale
+  ansible.builtin.set_fact:
+    fluxer_container_stale: >-
+      {{
+        fluxer_container_staleness_container_running | bool
+        and (
+          (
+            fluxer_container_staleness_image_inspect_result.rc == 0
+            and fluxer_container_staleness_image_inspect_result.stdout | trim != fluxer_container_staleness_container_image_id
+          )
+          or
+          (
+            fluxer_container_staleness_file_stat_results.results
+            | selectattr('stat.exists')
+            | map(attribute='stat.mtime')
+            | map('float')
+            | select('gt', fluxer_container_staleness_container_created_timestamp | float)
+            | list | length > 0
+          )
+        )
+      }}

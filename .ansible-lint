@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+profile: production
+exclude_paths:
+  - examples/mash/components/
+  - .github/
+  - tests/
+skip_list:
+  - yaml[line-length]

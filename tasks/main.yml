@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: 2023 Slavi Pantaleev
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Perform Fluxer installation tasks
+  when: fluxer_enabled | bool
+  tags: [setup-all, setup-fluxer, install-all, install-fluxer]
+  block:
+    - name: Validate Fluxer configuration
+      ansible.builtin.include_tasks: "{{ role_path }}/tasks/validate_config.yml"
+    - name: Install Fluxer
+      ansible.builtin.include_tasks: "{{ role_path }}/tasks/install.yml"
+
+- name: Perform Fluxer uninstallation tasks
+  when: not fluxer_enabled | bool
+  tags: [setup-all, setup-fluxer]
+  block:
+    - name: Uninstall Fluxer
+      ansible.builtin.include_tasks: "{{ role_path }}/tasks/uninstall.yml"

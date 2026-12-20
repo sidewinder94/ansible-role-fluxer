@@ -1,0 +1,21 @@
+# SPDX-FileCopyrightText: 2023 Slavi Pantaleev
+# SPDX-FileCopyrightText: 2026 Suguru Hirahara
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+fluxer_enabled: false
+fluxer_identifier: "{{ mash_playbook_service_identifier_prefix }}fluxer"
+fluxer_base_path: "{{ mash_playbook_base_path }}/{{ mash_playbook_service_base_directory_name_prefix }}fluxer"
+fluxer_uid: "{{ mash_playbook_uid }}"
+fluxer_gid: "{{ mash_playbook_gid }}"
+fluxer_systemd_required_services_list_auto: >-
+  {{ [postgres_identifier ~ '.service'] if postgres_enabled | default(false) and fluxer_database_hostname == postgres_connection_hostname | default('') else [] }}
+fluxer_container_additional_networks_auto: >-
+  {{
+    ([mash_playbook_reverse_proxyable_services_additional_network] if mash_playbook_reverse_proxyable_services_additional_network | default('') and fluxer_container_network != mash_playbook_reverse_proxyable_services_additional_network else [])
+    +
+    ([postgres_container_network] if postgres_enabled | default(false) and fluxer_database_hostname == postgres_connection_hostname | default('') and fluxer_container_network != postgres_container_network else [])
+  }}
+fluxer_container_labels_traefik_enabled: "{{ mash_playbook_traefik_labels_enabled }}"
+fluxer_container_labels_traefik_docker_network: "{{ mash_playbook_reverse_proxyable_services_additional_network or fluxer_container_network }}"
+fluxer_container_labels_traefik_compression_middleware_enabled: "{{ mash_playbook_reverse_proxy_traefik_middleware_compession_enabled }}"
+fluxer_container_labels_traefik_compression_middleware_name: "{{ mash_playbook_reverse_proxy_traefik_middleware_compession_name if mash_playbook_reverse_proxy_traefik_middleware_compession_enabled else '' }}"

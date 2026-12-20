@@ -1,0 +1,30 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "enabledManagers": ["custom.regex"],
+  "dependencyDashboard": {
+    "enabled": true
+  },
+  "automerge": false,
+  "prConcurrentLimit": 1,
+  "prHourlyLimit": 2,
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Update the Fluxer container version pinned in Ansible role defaults",
+      "managerFilePatterns": ["/^defaults/main\\.yml$/"],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>docker) depName=(?<depName>ghcr\\.io/fluxerapp/fluxer) versioning=(?<versioning>loose)\\r?\\nfluxer_version: (?<currentValue>[0-9]{4}\\.[0-9]+\\.[0-9]+)"
+      ]
+    }
+  ],
+  "packageRules": [
+    {
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["ghcr.io/fluxerapp/fluxer"],
+      "allowedVersions": "/^[0-9]{4}\\.[0-9]+\\.[0-9]+$/",
+      "commitMessageTopic": "Fluxer container",
+      "dependencyDashboardApproval": false
+    }
+  ]
+}

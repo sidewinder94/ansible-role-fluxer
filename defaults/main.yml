@@ -1,0 +1,125 @@
+# SPDX-FileCopyrightText: 2023-2025 Slavi Pantaleev
+# SPDX-FileCopyrightText: 2026 Suguru Hirahara
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Project source code URL: https://github.com/fluxerapp/fluxer
+
+fluxer_enabled: true
+fluxer_identifier: fluxer
+fluxer_base_path: "/{{ fluxer_identifier }}"
+fluxer_data_path: "{{ fluxer_base_path }}/data"
+
+# renovate: datasource=docker depName=ghcr.io/fluxerapp/fluxer versioning=loose
+fluxer_version: 2026.1220.24258
+fluxer_container_image: "{{ fluxer_container_image_registry_prefix }}fluxerapp/fluxer:{{ fluxer_container_image_tag }}"
+fluxer_container_image_tag: "{{ fluxer_version }}"
+fluxer_container_image_registry_prefix: ghcr.io/
+
+# The image supports arbitrary non-root UIDs. MASH wiring supplies its shared UID/GID.
+fluxer_uid: "65532"
+fluxer_gid: "65532"
+fluxer_hostname: ""
+fluxer_scheme: https
+# Fluxer requires a dedicated hostname, not a URL subpath.
+fluxer_public_port: "{{ 443 if fluxer_scheme == 'https' else 80 }}"
+fluxer_public_origin: "{{ fluxer_scheme }}://{{ fluxer_hostname }}{{ ':' ~ fluxer_public_port if fluxer_public_port | int != (443 if fluxer_scheme == 'https' else 80) else '' }}"
+
+fluxer_container_network: "{{ fluxer_identifier }}"
+fluxer_container_network_deletion_enabled: true
+fluxer_container_http_port: 8080
+# Empty means no published HTTP port; Traefik connects over a Docker network.
+fluxer_container_http_host_bind_port: ""
+fluxer_container_additional_networks: "{{ (fluxer_container_additional_networks_auto + fluxer_container_additional_networks_custom) | unique | list }}"
+fluxer_container_additional_networks_auto: []
+fluxer_container_additional_networks_custom: []
+fluxer_container_extra_arguments: "{{ fluxer_container_extra_arguments_auto + fluxer_container_extra_arguments_custom }}"
+fluxer_container_extra_arguments_auto: []
+fluxer_container_extra_arguments_custom: []
+
+# Voice/video is enabled by default. Set this to false to disable LiveKit AND both published media ports.
+fluxer_livekit_enabled: true
+fluxer_livekit_tcp_port: 7881
+fluxer_livekit_udp_port: 7882
+fluxer_container_livekit_tcp_host_bind_port: "{{ fluxer_livekit_tcp_port }}"
+fluxer_container_livekit_udp_host_bind_port: "{{ fluxer_livekit_udp_port }}"
+# If specified, STUN discovery is disabled and this address is advertised to clients.
+fluxer_livekit_node_ip: ""
+fluxer_livekit_use_external_ip: "{{ fluxer_livekit_node_ip == '' }}"
+
+# Always external PostgreSQL. Defaults use MASH's database when its variables are present.
+# The component registers the database/user; this role never creates a second database server.
+fluxer_database_hostname: "{{ postgres_connection_hostname | default('') }}"
+fluxer_database_port: "{{ postgres_connection_port | default(5432) }}"
+fluxer_database_name: fluxer
+fluxer_database_username: fluxer
+fluxer_database_password: "{{ ((mash_playbook_generic_secret_key ~ ':fluxer.db') | hash('sha512') | to_uuid) if mash_playbook_generic_secret_key is defined else '' }}"
+fluxer_database_sslmode: disable
+# For IPv6 database hosts, brackets are added automatically.
+fluxer_database_connection_string: >-
+  postgres://{{ fluxer_database_username | urlencode | replace('/', '%2F') }}:{{ fluxer_database_password | urlencode | replace('/', '%2F') }}@{{ '[' ~ fluxer_database_hostname ~ ']' if ':' in fluxer_database_hostname and not fluxer_database_hostname.startswith('[') else fluxer_database_hostname }}:{{ fluxer_database_port }}/{{ fluxer_database_name | urlencode | replace('/', '%2F') }}?sslmode={{ fluxer_database_sslmode }}
+
+fluxer_edge_trusted_proxies: private_ranges
+# Empty lets Fluxer create and persist its own setup token and cryptographic secrets.
+fluxer_setup_token: ""
+fluxer_environment_variables_tz: UTC
+# Email defaults to Fluxer's upstream behavior. Set smtp and credentials to enable delivery.
+fluxer_email_delivery: ""
+fluxer_email_smtp_host: ""
+fluxer_email_smtp_port: 587
+fluxer_email_smtp_username: ""
+fluxer_email_smtp_password: ""
+fluxer_email_from_email: "noreply@{{ fluxer_hostname }}"
+fluxer_backup_schedule: "off"
+fluxer_backup_keep: 7
+fluxer_backup_hour: 3
+fluxer_update_check: false
+# Advanced settings are a dictionary of Docker env-file values, NOT shell-quoted strings.
+# Managed keys cannot be overridden: use their dedicated role variables instead.
+fluxer_environment_variables_additional_variables: {}
+
+fluxer_container_labels_traefik_enabled: true
+fluxer_container_labels_traefik_docker_network: "{{ fluxer_container_network }}"
+fluxer_container_labels_traefik_hostname: "{{ fluxer_hostname }}"
+fluxer_container_labels_traefik_rule: "Host(`{{ fluxer_container_labels_traefik_hostname }}`)"
+fluxer_container_labels_traefik_priority: 0
+fluxer_container_labels_traefik_entrypoints: web-secure
+fluxer_container_labels_traefik_tls: "{{ fluxer_scheme == 'https' }}"
+fluxer_container_labels_traefik_tls_certResolver: default  # noqa var-naming
+fluxer_container_labels_traefik_compression_middleware_enabled: false
+fluxer_container_labels_traefik_compression_middleware_name: ""
+fluxer_container_labels_additional_labels: "{{ fluxer_container_labels_additional_labels_auto + fluxer_container_labels_additional_labels_custom }}"
+fluxer_container_labels_additional_labels_auto: []
+fluxer_container_labels_additional_labels_custom: []
+
+fluxer_systemd_required_services_list: "{{ fluxer_systemd_required_services_list_default + fluxer_systemd_required_services_list_auto + fluxer_systemd_required_services_list_custom }}"
+fluxer_systemd_required_services_list_default: "{{ [devture_systemd_docker_base_docker_service_name | default('docker.service')] if devture_systemd_docker_base_docker_service_name | default('docker.service') else [] }}"
+fluxer_systemd_required_services_list_auto: []
+fluxer_systemd_required_services_list_custom: []
+fluxer_systemd_wanted_services_list: "{{ fluxer_systemd_wanted_services_list_auto + fluxer_systemd_wanted_services_list_custom }}"
+fluxer_systemd_wanted_services_list_auto: []
+fluxer_systemd_wanted_services_list_custom: []
+# Upstream recommends a 130-second shutdown grace period for the monolith.
+fluxer_container_stop_grace_time_seconds: 130
+fluxer_container_cleanup_timeout_seconds: "{{ devture_systemd_docker_base_container_cleanup_timeout_seconds | default(30) }}"
+fluxer_container_cleanup_retry_delay_seconds: "{{ devture_systemd_docker_base_container_cleanup_retry_delay_seconds | default(1) }}"
+fluxer_container_cleanup_command: |
+  i=0;
+  while [ "$i" -lt {{ fluxer_container_cleanup_timeout_seconds }} ]; do
+  {{ devture_systemd_docker_base_host_command_docker | default('/usr/bin/docker') }} stop -t {{ fluxer_container_stop_grace_time_seconds }} {{ fluxer_identifier }} >/dev/null 2>&1 || true;
+  {{ devture_systemd_docker_base_host_command_docker | default('/usr/bin/docker') }} rm -f {{ fluxer_identifier }} >/dev/null 2>&1 || true;
+  if {{ devture_systemd_docker_base_host_command_docker | default('/usr/bin/docker') }} container inspect {{ fluxer_identifier }} >/dev/null 2>&1; then
+  i=$((i + 1));
+  sleep {{ fluxer_container_cleanup_retry_delay_seconds }};
+  continue;
+  fi;
+  if {{ devture_systemd_docker_base_host_command_docker | default('/usr/bin/docker') }} info >/dev/null 2>&1; then
+  exit 0;
+  fi;
+  echo "Failed to query Docker daemon while cleaning up {{ fluxer_identifier }}" >&2;
+  exit 1;
+  done;
+  echo "Failed to remove stale container {{ fluxer_identifier }}" >&2;
+  exit 1
+
+# MASH's service manager consumes this fact; installation does not start services itself.
+fluxer_restart_necessary: false

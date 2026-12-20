@@ -1,0 +1,63 @@
+{#
+SPDX-FileCopyrightText: 2023 Slavi Pantaleev
+SPDX-FileCopyrightText: 2025, 2026 Suguru Hirahara
+SPDX-License-Identifier: AGPL-3.0-or-later
+#}
+{% set docker = devture_systemd_docker_base_host_command_docker | default('/usr/bin/docker') %}
+{% set shell = devture_systemd_docker_base_host_command_sh | default('/bin/sh') %}
+[Unit]
+Description=Fluxer ({{ fluxer_identifier }})
+{% for service in fluxer_systemd_required_services_list %}
+Requires={{ service }}
+After={{ service }}
+{% endfor %}
+{% for service in fluxer_systemd_wanted_services_list %}
+Wants={{ service }}
+After={{ service }}
+{% endfor %}
+
+[Service]
+Type=simple
+Environment="HOME={{ devture_systemd_docker_base_systemd_unit_home_path | default('/root') }}"
+ExecStartPre={{ shell }} -c '{{ fluxer_container_cleanup_command | trim | replace("\n", " ") }}'
+ExecStartPre={{ docker }} create \
+    --rm \
+    --name={{ fluxer_identifier }} \
+    --log-driver=none \
+    --user={{ fluxer_uid }}:{{ fluxer_gid }} \
+    --cap-drop=ALL \
+    --security-opt=no-new-privileges:true \
+    --network={{ fluxer_container_network }} \
+{% if fluxer_container_http_host_bind_port %}
+    -p {{ fluxer_container_http_host_bind_port }}:{{ fluxer_container_http_port }} \
+{% endif %}
+{% if fluxer_livekit_enabled %}
+{% if fluxer_container_livekit_tcp_host_bind_port %}
+    -p {{ fluxer_container_livekit_tcp_host_bind_port }}:{{ fluxer_livekit_tcp_port }}/tcp \
+{% endif %}
+{% if fluxer_container_livekit_udp_host_bind_port %}
+    -p {{ fluxer_container_livekit_udp_host_bind_port }}:{{ fluxer_livekit_udp_port }}/udp \
+{% endif %}
+{% endif %}
+    --stop-timeout={{ fluxer_container_stop_grace_time_seconds }} \
+    --env-file={{ fluxer_base_path }}/env \
+    --label-file={{ fluxer_base_path }}/labels \
+    --mount type=bind,src={{ fluxer_data_path }},dst=/var/lib/fluxer \
+{% for arg in fluxer_container_extra_arguments %}
+    {{ arg }} \
+{% endfor %}
+    {{ fluxer_container_image }}
+{% for network in fluxer_container_additional_networks %}
+ExecStartPre={{ docker }} network connect {{ network }} {{ fluxer_identifier }}
+{% endfor %}
+ExecStart={{ docker }} start --attach {{ fluxer_identifier }}
+ExecStop=-{{ docker }} stop -t {{ fluxer_container_stop_grace_time_seconds }} {{ fluxer_identifier }}
+ExecStopPost=-{{ docker }} rm -f {{ fluxer_identifier }}
+TimeoutStartSec={{ fluxer_container_cleanup_timeout_seconds | int * (fluxer_container_stop_grace_time_seconds | int + fluxer_container_cleanup_retry_delay_seconds | int) + 60 }}
+TimeoutStopSec={{ fluxer_container_stop_grace_time_seconds | int + 30 }}
+Restart=always
+RestartSec=30
+SyslogIdentifier={{ fluxer_identifier }}
+
+[Install]
+WantedBy=multi-user.target
