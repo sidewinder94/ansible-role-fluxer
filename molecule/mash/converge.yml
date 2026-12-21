@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Deploy through the real MASH playbook
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Install MASH PostgreSQL and Fluxer and run the service manager
+      ansible.builtin.command:
+        argv:
+          - "{{ ansible_playbook_python }}"
+          - "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') }}/molecule/mash/harness.py"
+          - converge
+      changed_when: true

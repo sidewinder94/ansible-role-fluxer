@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Require explicit permission before connecting to the test VM
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Require dedicated VM settings
+      ansible.builtin.assert:
+        that:
+          - lookup('env', 'FLUXER_TEST_CONFIRM') == 'disposable-vm'
+          - lookup('env', 'FLUXER_TEST_HOST') | length > 0
+          - lookup('env', 'FLUXER_TEST_HOST') not in ['localhost', '127.0.0.1', '::1']
+          - lookup('env', 'FLUXER_TEST_KEY') | length > 0
+        fail_msg: Set FLUXER_TEST_HOST, FLUXER_TEST_KEY and FLUXER_TEST_CONFIRM=disposable-vm. Never target production or the controller.
+
+- name: Check the disposable VM before preparing MASH
+  hosts: fluxer-molecule
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Check administrator-created test marker
+      ansible.builtin.stat:
+        path: /etc/fluxer-molecule-test
+      register: fluxer_test_marker
+    - name: Require a dedicated test guest
+      ansible.builtin.assert:
+        that:
+          - fluxer_test_marker.stat.exists
+          - fluxer_test_marker.stat.uid | default(-1) == 0
+        fail_msg: Create /etc/fluxer-molecule-test as root ONLY inside the disposable test VM.
+    - name: Read init process
+      ansible.builtin.command: cat /proc/1/comm
+      register: fluxer_test_init
+      changed_when: false
+    - name: Require systemd
+      ansible.builtin.assert:
+        that: fluxer_test_init.stdout | trim == 'systemd'
+    - name: Prepare a private MASH checkout and install its role dependencies on the controller
+      ansible.builtin.command:
+        argv:
+          - "{{ ansible_playbook_python }}"
+          - "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') }}/molecule/mash/harness.py"
+          - prepare
+      delegate_to: localhost
+      become: false
+      changed_when: true

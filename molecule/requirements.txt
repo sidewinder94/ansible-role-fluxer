@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+ansible-core>=2.19,<2.20
+# Include the standard collections needed by MASH's external roles.
+ansible>=12,<13
+molecule>=25,<27
+PyYAML>=6

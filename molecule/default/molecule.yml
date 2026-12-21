@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+prerun: false
+shared_state: false
+dependency:
+  name: galaxy
+  enabled: false
+driver:
+  name: default
+  options:
+    managed: false
+platforms:
+  - name: controller
+provisioner:
+  name: ansible
+  inventory:
+    host_vars:
+      controller:
+        ansible_connection: local
+verifier:
+  name: ansible
+  enabled: false
+scenario:
+  test_sequence: [syntax, converge]

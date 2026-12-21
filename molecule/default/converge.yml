@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Run controller-only tests without any deployment
+  hosts: controller
+  gather_facts: false
+  tasks:
+    - name: Run template and harness tests
+      ansible.builtin.command:
+        argv:
+          - "{{ ansible_playbook_python }}"
+          - -m
+          - unittest
+          - discover
+          - -s
+          - tests
+          - -v
+        chdir: "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') }}"
+      changed_when: false

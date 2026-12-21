@@ -59,6 +59,10 @@ python -m unittest discover -s tests -v
 
 The Python tests use Ansible's templating engine directly and evaluate validation expressions without executing any role tasks. They cover MASH database/network wiring, URL-escaped credentials, IPv6 PostgreSQL, disabling LiveKit, single-hostname Traefik routing, restart/staleness detection, advanced environment settings, and unsafe configurations. The syntax-check playbook must **not** be executed without `--syntax-check`. No deployment or runtime test instance is provided; passing these checks does not establish runtime compatibility. GitHub Actions runs the same controller-only checks with Python 3.13.
 
+## Deployment testing with Molecule
+
+The optional `mash` scenario deploys the local role through a real MASH installation on a dedicated VM, with loopback-only HTTP and voice/video disabled. See [testing with Molecule](docs/testing-with-molecule.md) for the KVM/virt-manager setup, required safeguards, and commands. Unlike the checks above, `molecule test -s mash` **executes a deployment**; it is not part of the normal GitHub validation workflow.
+
 ## Automated container update PRs
 
 [Renovate](https://github.com/apps/renovate) is configured in [`.github/renovate.json`](.github/renovate.json) to read `fluxer_version` from `defaults/main.yml` and look up published `ghcr.io/fluxerapp/fluxer` image tags. It opens PRs for newer numeric release tags and **does not auto-merge**. Only the Fluxer image pin is monitored; GitHub Actions versions, collection requirements, and example role release tags are not updated by this configuration.

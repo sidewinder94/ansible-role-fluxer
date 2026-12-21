@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+- name: Verify the MASH deployment on the disposable VM
+  hosts: fluxer-molecule
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Wait for Fluxer to become healthy
+      ansible.builtin.command: docker exec mash-fluxer fluxerd health
+      register: fluxer_test_health
+      changed_when: false
+      retries: 120
+      delay: 5
+      until: fluxer_test_health.rc == 0
+    - name: Gather systemd service facts
+      ansible.builtin.service_facts:
+    - name: Verify Fluxer service is enabled and running
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.services['mash-fluxer.service'].status == 'enabled'
+          - ansible_facts.services['mash-fluxer.service'].state == 'running'
+    - name: Inspect Fluxer without exposing environment secrets
+      ansible.builtin.command: docker inspect mash-fluxer
+      register: fluxer_test_inspect
+      changed_when: false
+      no_log: true
+    - name: Extract non-secret container facts
+      ansible.builtin.set_fact:
+        fluxer_test_container_id: "{{ (fluxer_test_inspect.stdout | from_json | first).Id }}"
+        fluxer_test_bindings: "{{ (fluxer_test_inspect.stdout | from_json | first).HostConfig.PortBindings }}"
+        fluxer_test_networks: "{{ (fluxer_test_inspect.stdout | from_json | first).NetworkSettings.Networks.keys() | list }}"
+      no_log: true
+    - name: Verify private HTTP and database network attachment
+      ansible.builtin.assert:
+        that:
+          - fluxer_test_bindings['8080/tcp'] == [{'HostIp':'127.0.0.1', 'HostPort':'18080'}]
+          - "'7881/tcp' not in fluxer_test_bindings"
+          - "'7882/udp' not in fluxer_test_bindings"
+          - "'mash-postgres' in fluxer_test_networks"
+    - name: Check HTTP responds locally
+      ansible.builtin.uri:
+        url: http://127.0.0.1:18080/
+        headers:
+          Host: fluxer.test:18080
+        status_code: 200
+    - name: Rerun installation to test conditional restart behavior
+      ansible.builtin.command:
+        argv:
+          - "{{ ansible_playbook_python }}"
+          - "{{ lookup('env', 'MOLECULE_PROJECT_DIRECTORY') }}/molecule/mash/harness.py"
+          - converge
+      delegate_to: localhost
+      become: false
+      changed_when: false
+    - name: Inspect container identity after unchanged installation
+      ansible.builtin.command: docker inspect mash-fluxer
+      register: fluxer_test_second_inspect
+      changed_when: false
+      no_log: true
+    - name: Verify unchanged installation does not recreate Fluxer
+      ansible.builtin.assert:
+        that: (fluxer_test_second_inspect.stdout | from_json | first).Id == fluxer_test_container_id
+      no_log: true
