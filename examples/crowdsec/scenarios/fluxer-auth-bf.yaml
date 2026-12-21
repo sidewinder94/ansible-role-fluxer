@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Target path: /etc/crowdsec/scenarios/fluxer-auth-bf.yaml
+type: leaky
+name: sidewinder94/fluxer-auth-bf
+description: "Detect Fluxer login, MFA, registration, and password-reset brute-force"
+filter: "evt.Meta.fluxer_event == 'fluxer_auth_failure'"
+groupby: evt.Meta.source_ip
+capacity: 8
+leakspeed: 30s
+blackhole: 10m
+labels:
+  service: fluxer
+  type: bruteforce
+  confidence: 3
+  spoofable: 0
+  classification:
+    - attack.T1110
+  behavior: "http:bruteforce"
+  label: "Fluxer authentication brute-force"
+  remediation: true

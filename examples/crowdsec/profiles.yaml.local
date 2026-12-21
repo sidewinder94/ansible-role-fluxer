@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Target path: /etc/crowdsec/profiles.yaml.local
+#
+# Evaluated before /etc/crowdsec/profiles.yaml.
+# Forces 'ban' (never 'captcha') for Fluxer scenarios because Fluxer's desktop and
+# mobile apps cannot solve interactive Turnstile/CAPTCHA challenges on /api/ or /gateway.
+# Ban duration scales with repeat offenses: 4h, 8h, 12h, ...
+name: fluxer_ip_remediation
+filters:
+  - Alert.Remediation == true && Alert.GetScope() == "Ip" && Alert.GetScenario() startsWith "sidewinder94/fluxer-"
+decisions:
+  - type: ban
+    duration: 4h
+duration_expr: "Sprintf('%dh', (GetDecisionsCount(Alert.GetValue()) + 1) * 4)"
+on_success: break

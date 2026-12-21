@@ -33,6 +33,8 @@ See [configuration and operation](docs/configuring-fluxer.md) for voice/video, e
 
 Using Cloudflare? See [Cloudflare and LiveKit networking](docs/cloudflare.md). Web and signalling share one proxied hostname. Media traffic needs a direct path to the advertised server IP, with no additional Traefik router.
 
+Protecting Fluxer with CrowdSec? See [CrowdSec integration](docs/crowdsec.md) and [`examples/crowdsec/`](examples/crowdsec/) for the Traefik acquisition, Fluxer parser, scenarios, whitelists, profile, and remediation setup.
+
 ## Standalone use
 
 Install the collection with `ansible-galaxy collection install -r requirements.yml`. Supply an existing PostgreSQL database and either a reverse proxy network or a published HTTP port:

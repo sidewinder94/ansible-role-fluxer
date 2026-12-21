@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Target path: /etc/crowdsec/parsers/s02-enrich/zz-fluxer-logs.yaml
+#
+# Enriches parsed Traefik HTTP access logs (from crowdsecurity/traefik-logs)
+# for Fluxer routes only, preserving evt.Meta.service=http and
+# evt.Meta.log_type=http_access-log so generic HTTP scenarios still apply.
+#
+# If you changed fluxer_identifier from mash-fluxer, update the router prefix below.
+# If you changed FLUXER_ADMIN_BASE_PATH from /admin, update the admin path pattern below.
+name: sidewinder94/fluxer-logs-base
+description: "Tag Fluxer Traefik access logs, normalize path without query string, and flag HTTP 429"
+filter: "evt.Meta.service == 'http' && evt.Meta.log_type == 'http_access-log' && evt.Meta.traefik_router_name startsWith 'mash-fluxer@'"
+onsuccess: continue
+statics:
+  - meta: fluxer_app
+    value: "true"
+  - parsed: fluxer_clean_path
+    expression: "Split(evt.Meta.http_path, '?')[0]"
+  - meta: fluxer_rate_limited
+    expression: "evt.Meta.http_status == '429' ? 'true' : 'false'"
+---
+name: sidewinder94/fluxer-logs-events
+description: "Classify Fluxer authentication, admin, and invite abuse events"
+filter: "evt.Meta.fluxer_app == 'true'"
+onsuccess: next_stage
+nodes:
+  # Failed authentication, MFA, registration, IP authorization, or password-reset attempts.
+  # Fluxer serves API routes under both /api/v1/* and /api/*.
+  # Note: HTTP 400 includes failed captcha/validation checks on auth routes.
+  - filter: >-
+      evt.Meta.http_verb == 'POST'
+      && evt.Meta.http_status in ['400', '401', '403', '429']
+      && evt.Parsed.fluxer_clean_path matches '^/api(?:/v[0-9]+)?/auth/(?:login(?:/mfa/(?:totp|sms(?:/send)?|webauthn(?:/authentication-options)?))?|register|forgot|reset|authorize-ip|ip-authorization/resend|email-revert)$'
+    statics:
+      - meta: fluxer_event
+        value: fluxer_auth_failure
+
+  # Unauthorized probing of the Fluxer admin panel (/admin) or admin API (/api/*/admin/*).
+  - filter: >-
+      evt.Meta.http_status in ['401', '403', '404']
+      && (
+        evt.Parsed.fluxer_clean_path == '/admin'
+        || evt.Parsed.fluxer_clean_path startsWith '/admin/'
+        || evt.Parsed.fluxer_clean_path matches '^/api(?:/v[0-9]+)?/admin(?:/|$)'
+      )
+    statics:
+      - meta: fluxer_event
+        value: fluxer_admin_probe
+
+  # Invite code enumeration / guessing against /api/*/invites/<code>.
+  - filter: >-
+      evt.Meta.http_verb in ['GET', 'POST']
+      && evt.Meta.http_status in ['404', '429']
+      && evt.Parsed.fluxer_clean_path matches '^/api(?:/v[0-9]+)?/invites/[^/]+$'
+    statics:
+      - meta: fluxer_event
+        value: fluxer_invite_probe
