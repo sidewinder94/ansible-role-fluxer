@@ -72,6 +72,7 @@ def prepare():
         "mash_playbook_reverse_proxy_type": "none",
         "exim_relay_enabled": False,
         "postgres_enabled": True,
+        "postgres_connection_password": existing.get("postgres_connection_password", secrets.token_hex(32)),
         "fluxer_enabled": True,
         "fluxer_hostname": "fluxer.test",
         "fluxer_scheme": "http",
