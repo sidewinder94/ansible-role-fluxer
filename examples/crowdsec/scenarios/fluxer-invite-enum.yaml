@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Target path: /etc/crowdsec/scenarios/fluxer-invite-enum.yaml
+type: leaky
+name: sidewinder94/fluxer-invite-enum
+description: "Detect enumeration of distinct Fluxer invite codes"
+filter: "evt.Meta.fluxer_event == 'fluxer_invite_probe'"
+groupby: evt.Meta.source_ip
+distinct: "evt.Parsed.fluxer_clean_path"
+capacity: 6
+leakspeed: 30s
+blackhole: 15m
+labels:
+  service: fluxer
+  type: scan
+  confidence: 3
+  spoofable: 0
+  classification:
+    - attack.T1595
+  behavior: "http:scan"
+  label: "Fluxer invite code enumeration"
+  remediation: true

@@ -33,7 +33,7 @@ Follow [Fluxer's Cloudflare guidance](https://docs.fluxer.com/operator/reverse-p
 - Use **Full (strict)** SSL/TLS mode, not Flexible, and a valid certificate on the web origin.
 - Enable WebSockets. Do not challenge `/api/`, `/gateway`, or `/livekit/`; desktop/mobile clients cannot solve browser challenges. Disable Bot Fight Mode where it interferes with these routes.
 - Disable Rocket Loader; upstream notes that it breaks the web app.
-- Configure Traefik's trusted forwarded-header handling for Cloudflare's published proxy IP ranges if you need accurate visitor addresses. Do not blindly trust client-supplied forwarding headers; this is reverse-proxy configuration, not a change to LiveKit's advertised media IP.
+- Configure Traefik's trusted forwarded-header handling for Cloudflare's published proxy IP ranges if you need accurate visitor addresses. Do not blindly trust client-supplied forwarding headers; this is reverse-proxy configuration, not a change to LiveKit's advertised media IP. See [Protecting Fluxer with CrowdSec](crowdsec.md) for a ready-to-copy MASH Traefik snippet and CrowdSec integration behind Cloudflare.
 - Do not cache HTML or API/authentication responses with broad "cache everything" rules. Cloudflare caching can also retain deleted media; upstream documents cache purging.
 - Account for your Cloudflare plan's request/upload limits, connection timeouts and WebSocket reconnects. An orange-cloud proxy is not the same thing as Cloudflare Tunnel, but neither standard option transports these direct LiveKit media ports.
 

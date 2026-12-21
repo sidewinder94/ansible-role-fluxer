@@ -1,0 +1,107 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Merge the relevant sections into your MASH inventory vars.yml and rerun setup.
+#
+# 1. Traefik access logging for CrowdSec (required)
+#
+# Match the program name expected by crowdsecurity/traefik-logs when reading journald
+# with labels.type=syslog.
+traefik_systemd_syslog_identifier: traefik
+
+traefik_config_accessLog_enabled: true
+traefik_config_accessLog_format: json
+# Flush every log line immediately so CrowdSec sees attacks without waiting for 100 lines.
+traefik_config_accessLog_bufferingSize: 0
+# Keep only safe headers needed by CrowdSec HTTP scenarios (never keep Authorization or Cookie).
+traefik_config_accessLog_fields_headers_defaultMode: drop
+traefik_config_accessLog_fields_headers_names:
+  User-Agent: keep
+
+# 2. Cloudflare trusted proxy IPs (required ONLY if Traefik is behind Cloudflare proxy)
+#
+# Fetch the current lists from:
+#   https://www.cloudflare.com/ips-v4/
+#   https://www.cloudflare.com/ips-v6/
+# Never set traefik_config_entrypoint_web_secure_forwardedHeaders_insecure: true.
+traefik_config_entrypoint_web_secure_forwardedHeaders_trustedIPs:
+  # IPv4 (verify against https://www.cloudflare.com/ips-v4/)
+  - 173.245.48.0/20
+  - 103.21.244.0/22
+  - 103.22.200.0/22
+  - 103.31.4.0/22
+  - 141.101.64.0/18
+  - 108.162.192.0/18
+  - 190.93.240.0/20
+  - 188.114.96.0/20
+  - 197.234.240.0/22
+  - 198.41.128.0/17
+  - 162.158.0.0/15
+  - 104.16.0.0/13
+  - 104.24.0.0/14
+  - 172.64.0.0/13
+  - 131.0.72.0/22
+  # IPv6 (verify against https://www.cloudflare.com/ips-v6/)
+  - 2400:cb00::/32
+  - 2606:4700::/32
+  - 2803:f800::/32
+  - 2405:b500::/32
+  - 2405:8100::/32
+  - 2a06:98c0::/29
+  - 2c0f:f248::/32
+
+# 3. Optional: enforce CrowdSec bans inside Traefik via the CrowdSec Traefik plugin
+#
+# Recommended behind Cloudflare because a host firewall bouncer on port 443 sees
+# Cloudflare's IP, whereas this plugin inspects the trusted forwarded client IP.
+# Generate the bouncer key on the server with:
+#   sudo cscli bouncers add traefik-bouncer
+#
+# traefik_plugin_support_enabled: true
+# traefik_configuration_extension_yaml: |
+#   experimental:
+#     plugins:
+#       crowdsec-bouncer:
+#         moduleName: github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin
+#         version: v1.8.1
+#
+# traefik_provider_configuration_extension_yaml: |
+#   http:
+#     middlewares:
+#       crowdsec-bouncer:
+#         plugin:
+#           crowdsec-bouncer:
+#             enabled: true
+#             crowdsecMode: stream
+#             crowdsecLapiScheme: http
+#             # Reachable address of CrowdSec LAPI from the Traefik container
+#             # (for example, a CrowdSec container on a shared Docker network or host gateway).
+#             crowdsecLapiHost: "crowdsec:8080"
+#             crowdsecLapiKey: "{{ vault_crowdsec_traefik_bouncer_key }}"
+#             # Set to the SAME Cloudflare CIDRs configured above when behind Cloudflare.
+#             forwardedHeadersTrustedIPs:
+#               - 173.245.48.0/20
+#               - 103.21.244.0/22
+#               - 103.22.200.0/22
+#               - 103.31.4.0/22
+#               - 141.101.64.0/18
+#               - 108.162.192.0/18
+#               - 190.93.240.0/20
+#               - 188.114.96.0/20
+#               - 197.234.240.0/22
+#               - 198.41.128.0/17
+#               - 162.158.0.0/15
+#               - 104.16.0.0/13
+#               - 104.24.0.0/14
+#               - 172.64.0.0/13
+#               - 131.0.72.0/22
+#               - 2400:cb00::/32
+#               - 2606:4700::/32
+#               - 2803:f800::/32
+#               - 2405:b500::/32
+#               - 2405:8100::/32
+#               - 2a06:98c0::/29
+#               - 2c0f:f248::/32
+#
+# Attach the middleware globally to web-secure (protects Fluxer and other MASH services):
+# traefik_config_entrypoint_web_secure_http_middlewares_custom:
+#   - crowdsec-bouncer@file

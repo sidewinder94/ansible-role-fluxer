@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Target path: /etc/crowdsec/postoverflows/s01-whitelist/fluxer-trusted-ips.yaml
+#
+# Prevents CrowdSec from ever banning your trusted operator/admin IPs.
+# Replace the RFC 5737 documentation addresses below with your real static IP/VPN CIDR,
+# or remove this file if you do not need static operator allowlisting.
+#
+# For Cloudflare proxy IPs, install the maintained Hub postoverflow instead:
+#   sudo cscli postoverflows install crowdsecurity/cdn-whitelist
+name: sidewinder94/fluxer-trusted-ips
+description: "Do not ban trusted Fluxer operator IPs"
+whitelist:
+  reason: "Trusted Fluxer operator IP"
+  ip:
+    - "203.0.113.10"
+  cidr:
+    - "198.51.100.0/24"

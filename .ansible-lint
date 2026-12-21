@@ -3,6 +3,7 @@
 profile: production
 exclude_paths:
   - examples/mash/components/
+  - examples/crowdsec/
   - .github/
   - tests/
 skip_list:

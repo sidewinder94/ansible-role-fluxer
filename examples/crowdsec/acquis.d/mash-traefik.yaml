@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Target path: /etc/crowdsec/acquis.d/mash-traefik.yaml
+#
+# Acquires MASH Traefik access logs from systemd journald.
+# Requires traefik_systemd_syslog_identifier: traefik in MASH vars.yml so
+# crowdsecurity/syslog-logs extracts program=traefik for crowdsecurity/traefik-logs.
+source: journalctl
+journalctl_filter:
+  - "_SYSTEMD_UNIT=mash-traefik.service"
+labels:
+  type: syslog

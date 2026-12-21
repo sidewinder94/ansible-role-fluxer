@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Target path: /etc/crowdsec/scenarios/fluxer-rate-limit-abuse.yaml
+type: leaky
+name: sidewinder94/fluxer-rate-limit-abuse
+description: "Detect clients repeatedly tripping Fluxer's HTTP 429 rate limits"
+filter: "evt.Meta.fluxer_rate_limited == 'true'"
+groupby: evt.Meta.source_ip
+capacity: 15
+leakspeed: 10s
+blackhole: 10m
+labels:
+  service: fluxer
+  type: flood
+  confidence: 2
+  spoofable: 0
+  classification:
+    - attack.T1498
+  behavior: "http:dos"
+  label: "Fluxer HTTP 429 rate-limit abuse"
+  remediation: true

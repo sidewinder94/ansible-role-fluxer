@@ -87,3 +87,5 @@ fluxer_environment_variables_additional_variables:
 These are a dictionary of single-line Docker env-file values. Do not shell-quote them: quotes are literal characters in Docker env files. Booleans render as lowercase `true`/`false`. For JSON values, use a YAML string containing JSON. The role rejects duplicate managed keys such as `FLUXER_POSTGRES_URL`, `FLUXER_LIVEKIT_ENABLED`, or `FLUXER_EDGE_MODE`; use the dedicated role variables instead. More advanced external search/S3 configurations also need the appropriate network, mounts, secrets and backup procedures.
 
 The image's healthcheck uses `fluxerd health`; it is retained. Check service logs with `journalctl -u mash-fluxer.service` and health with `docker exec mash-fluxer fluxerd health`. Docker logs are disabled in favor of systemd's attached stdout/stderr, following MASH conventions. A failing healthcheck does not by itself trigger a systemd restart.
+
+For brute-force, rate-limit, and probing protection with CrowdSec (using MASH Traefik's access logs, because Fluxer intentionally omits client IPs from its own application logs), see [Protecting Fluxer with CrowdSec](crowdsec.md).

@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+---
+# Target path: /etc/crowdsec/scenarios/fluxer-admin-probe.yaml
+type: leaky
+name: sidewinder94/fluxer-admin-probe
+description: "Detect unauthorized probing of the Fluxer admin panel and admin API"
+filter: "evt.Meta.fluxer_event == 'fluxer_admin_probe'"
+groupby: evt.Meta.source_ip
+capacity: 5
+leakspeed: 30s
+blackhole: 15m
+labels:
+  service: fluxer
+  type: scan
+  confidence: 3
+  spoofable: 0
+  classification:
+    - attack.T1595
+  behavior: "http:scan"
+  label: "Fluxer admin endpoint probing"
+  remediation: true
